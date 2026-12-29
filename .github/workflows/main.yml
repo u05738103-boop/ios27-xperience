@@ -1,3 +1,20 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths-ignore:
+      - ".github/**"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Locate and extract Android project
         run: |
           set -euo pipefail
@@ -17,11 +34,28 @@
 
           GRADLEW_PATH=$(find extracted -name "gradlew" -type f | head -n 1 || true)
           if [ -z "$GRADLEW_PATH" ]; then
-            echo "ERROR: No gradlew found inside $ZIP_FILE. Check if this ZIP only contains source files or a nested ZIP."
+            echo "ERROR: No gradlew found inside $ZIP_FILE."
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$GRADLEW_PATH")
-          echo "Found project root at: $PROJECT_DIR"
+          echo "Found Android project root at: $PROJECT_DIR"
           cp -r "$PROJECT_DIR"/. .
           chmod +x gradlew
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios27-xperience-debug-apk
+          path: "**/build/outputs/apk/debug/*.apk"
+          if-no-files-found: error
+
